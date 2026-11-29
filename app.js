@@ -245,10 +245,29 @@ async function openFigure(item){
     releaseVideo();const version=mediaVersion,base=figureBase,img=$('full-view'),v=$('movie-view');
     label('view-title',item.label);img.hidden=false;img.alt=item.label;img.src=base+item.file;
     label('view-status',item.video?'Loading '+(item.frames?fmt.format(item.frames)+' frames':'animation')+'…':'');
-    const seq=item.sequence||[],slider=$('sequence-range');
-    $('sequence').hidden=!seq.length;
-    if(seq.length){
-        slider.max=String(seq.length-1);slider.value='0';label('sequence-step','');
+    const seq=item.sequence||[],slider=$('sequence-range'),controls=$('sequence');
+    const caption=controls.querySelector('label');
+    controls.querySelector('#mode-choice')?.remove();
+    controls.hidden=!seq.length;
+    const isAtlas=item.kind==='modeAtlas' && seq.length>0 && item.modeLabels?.length===seq.length;
+    slider.hidden=isAtlas;
+    caption.htmlFor=isAtlas?'mode-choice':'sequence-range';
+    caption.textContent=isAtlas?'Azimuthal mode':'View individual frame';
+    label('sequence-step','');
+    if(isAtlas){
+        const choice=document.createElement('select');
+        choice.id='mode-choice';
+        item.modeLabels.forEach((name,index)=>choice.add(new Option(name,String(index))));
+        const selectMode=()=>{
+            const index=choice.selectedIndex;
+            img.src=base+seq[index];
+            img.alt=item.label+' · '+item.modeLabels[index];
+            label('view-status','The top row shows a unit-amplitude acoustic mode in the CAD inlet passage. The middle row shows FW-H exterior pressure. The bottom row gives radiated power by angle and modal order.');
+        };
+        choice.selectedIndex=Math.max(0,Math.min(seq.length-1,Number(item.initialModeIndex)||0));
+        controls.insertBefore(choice,slider);choice.onchange=selectMode;selectMode();
+    }else if(seq.length){
+        slider.max=String(seq.length-1);slider.value='0';
         slider.oninput=()=>{const k=Number(slider.value);v.pause();v.hidden=true;img.hidden=false;img.src=base+seq[k];label('sequence-step','Root '+fmt.format(item.firstStep+k*item.stepStride));};
     }
     $('viewer').showModal();
